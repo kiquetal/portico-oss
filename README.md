@@ -15,6 +15,8 @@ oauth2-proxy login, with no ticket and no imperative path. Rollback is `git reve
 | `services/` | one directory per service (team-owned) |
 | `scripts/new-service.sh` | scaffolds a service the platform will accept |
 | `docs/onboarding.md` | what a PR produces and who owns what |
+| `docs/authn.md` | login proxy rules and trade-offs |
+| `scripts/validate.sh` | static CI checks, never touches a cluster |
 
 ## Try it
 
