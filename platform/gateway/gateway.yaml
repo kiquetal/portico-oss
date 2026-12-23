@@ -1,0 +1,49 @@
+# Shared ingress Gateway (Gateway API, Istio controller).
+#
+# Two listeners:
+#   http   :80   — redirect-only in production, used for local tests
+#   https  :443  — TLS terminates HERE (or at Cloudflare, see docs below)
+#
+# The Gateway is a standalone Envoy Deployment created by Istio's gateway
+# controller. It is NOT a meshed workload: do not label its namespace with
+# istio.io/dataplane-mode=ambient.
+#
+# Certificate: Cloudflare Origin CA (trusted only by Cloudflare) for the
+# tunnel path, or cert-manager/Let's Encrypt if anything reaches it directly.
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: portico
+  namespace: portico-ingress
+spec:
+  gatewayClassName: istio
+  listeners:
+    - name: http
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: https
+      port: 443
+      protocol: HTTPS
+      hostname: "*.example.com"
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: portico-tls        # created out-of-band; never committed
+      allowedRoutes:
+        namespaces:
+          from: All
+---
+# With Cloudflare Tunnel in front, nothing outside the cluster needs an
+# address: cloudflared dials out and calls the ClusterIP directly. The
+# LoadBalancer created by default is what leaves the Service Pending and
+# makes people reach for `minikube tunnel`.
+#
+#   kubectl -n portico-ingress patch svc portico-istio \
+#     -p '{"spec":{"type":"ClusterIP"}}'
+#
+# TLS ends at Cloudflare in that path; the tunnel→Gateway hop is HTTPS only
+# if the tunnel service points at :443 with originServerName set.

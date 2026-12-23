@@ -1,0 +1,41 @@
+# Identity for onboards: one CRD, no human with a CLI.
+#
+# With spire-controller-manager installed, this object grants a SPIFFE identity
+# to any pod carrying the label. That is the whole "identity by PR" mechanism —
+# nobody runs `spire-server entry create`.
+#
+# IMPORTANT this is APPLICATION identity, used to fetch a
+# JWT-SVID and exchange it at Keycloak. It is NOT the mTLS certificate ztunnel
+# presents; that still comes from istiod.
+---
+apiVersion: spire.spiffe.io/v1alpha1
+kind: ClusterSPIFFEID
+metadata:
+  name: portico-onboarded
+spec:
+  spiffeIDTemplate: "spiffe://{{ .TrustDomain }}/ns/{{ .PodMeta.Namespace }}/sa/{{ .PodMeta.ServiceAccount }}"
+  podSelector:
+    matchLabels:
+      portico.io/onboarded: "true"
+  namespaceSelector:
+    matchLabels:
+      portico.io/managed: "true"
+  # Keep the DNS SAN short: it ends up in every certificate.
+  dnsNameTemplates:
+    - "{{ .PodMeta.Name }}.{{ .PodMeta.Namespace }}.svc"
+---
+# What a workload then does (inside the pod, over the agent socket):
+#
+#   token=$(spire-agent api fetch jwt \
+#     -audience "https://spire-spiffe-oidc-discovery-provider.spire-server.svc.cluster.local" \
+#     -socketPath /run/spire/sockets/agent.sock | awk 'NR==2 {print $1}')
+#
+#   curl -s -X POST "http://keycloak.platform.svc:8080/realms/platform/protocol/openid-connect/token" \
+#     -d grant_type=urn:ietf:params:oauth:grant-type:token-exchange \
+#     -d client_id=workload-exchange -d client_secret="$SECRET" \
+#     -d subject_token="$token" \
+#     -d subject_token_type=urn:ietf:params:oauth:token-type:jwt \
+#     -d subject_issuer=spire
+#
+# Prerequisites that are easy to miss: KC_FEATURES=token-exchange,admin-fine-grained-authz,
+# and subject_issuer must equal the IdP ALIAS exactly. See docs/identity.md.

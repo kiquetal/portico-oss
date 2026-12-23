@@ -1,0 +1,20 @@
+# Kubernetes / kustomize build output
+*.rendered.yaml
+rendered/
+
+# Local secrets — never commit a key, a cookie secret or a kubeconfig
+*.key
+*.pem
+*.crt
+kubeconfig*
+.env
+.env.*
+
+# Editor / OS
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# Cloudflare tunnel token (real Secret; only secret.example.yaml is committed)
+lab/ambient-upstream/tunnel/secret.yaml

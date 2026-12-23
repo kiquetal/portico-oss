@@ -1,0 +1,68 @@
+# Flux bootstrap for the platform.
+#
+# Apply once, on the lab cluster, after `flux install` (or `flux bootstrap`).
+# Everything after this point arrives through Git: no imperative path, and
+# rollback stays `git revert`.
+#
+# REPLACE: <owner>/<repo> and the branch before applying.
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: portico
+  namespace: flux-system
+spec:
+  interval: 1m
+  url: https://github.com/<owner>/portico
+  ref:
+    branch: main
+  secretRef:
+    name: portico-git-auth      # only for a private repo; see docs/onboarding.md
+---
+# One Kustomization for the whole services tree.
+#
+# `path: ./services` + a kustomization.yaml at that root means a new service is
+# a directory plus ONE line in services/kustomization.yaml. That diff is the
+# control plane: it is reviewable, revertible, and needs no generator code.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: services
+  namespace: flux-system
+spec:
+  interval: 5m
+  retryInterval: 1m
+  timeout: 2m
+  sourceRef:
+    kind: GitRepository
+    name: portico
+  path: ./services
+  prune: true
+  wait: true
+  targetNamespace: ""
+---
+# Status back to GitHub, so a team sees "it worked" on their own PR
+# instead of asking the platform owner.
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Provider
+metadata:
+  name: github-status
+  namespace: flux-system
+spec:
+  type: github
+  address: https://github.com/<owner>/portico
+  secretRef:
+    name: github-token
+---
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Alert
+metadata:
+  name: services-status
+  namespace: flux-system
+spec:
+  providerRef:
+    name: github-status
+  eventSeverity: info
+  eventSources:
+    - kind: Kustomization
+      name: services

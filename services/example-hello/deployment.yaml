@@ -1,0 +1,61 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: example-hello
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: example-hello
+  labels:
+    app.kubernetes.io/name: example-hello
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: example-hello
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: example-hello
+        # opt in to the platform's ClusterSPIFFEID (application identity)
+        portico.io/onboarded: "true"
+    spec:
+      serviceAccountName: example-hello
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: app
+          # A real service brings its own image. This one exists so the path is
+          # runnable end to end before the first team is involved.
+          image: hashicorp/http-echo:1.0
+          args: ["-listen=:8080", "-text=hello from portico"]
+          ports:
+            - name: http
+              containerPort: 8080
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10

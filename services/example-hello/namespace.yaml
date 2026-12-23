@@ -1,0 +1,13 @@
+# `portico.io/managed` also matches the ClusterSPIFFEID namespaceSelector in
+# platform/identity/cluster-spiffeid.yaml — remove one and identity silently
+# stops being issued.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: example-hello
+  labels:
+    # in the mesh: ztunnel gives L4 mTLS, no sidecars
+    istio.io/dataplane-mode: ambient
+    # this namespace is owned by the platform's onboarding path
+    portico.io/managed: "true"
+    portico.io/team: example

@@ -1,0 +1,6 @@
+# A new service is a directory plus ONE line here. That line is the diff a
+# reviewer reads — this file is the control plane, not a convenience.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - example-hello
